@@ -126,7 +126,7 @@ class Session:
             return outcome("identified", "Email указан. Теперь можно искать ваши заказы.")
 
     def _tool(self, name, args):
-        if name not in SPECS or (name == "search_docs" and not self.rag):
+        if not isinstance(name, str) or name not in SPECS or (name == "search_docs" and not self.rag):
             return outcome("invalid_tool", "Инструмент недоступен.")
         if not isinstance(args, dict) or args.keys() != SPECS[name][1].keys() or any(not isinstance(v, str) for v in args.values()):
             return outcome("invalid_tool", "Неверные аргументы инструмента.")
@@ -235,7 +235,23 @@ class Session:
             messages[0]["content"] = ("Ты агент поддержки. Пользователь явно запросил эту операцию магазина. "
                                       "Верни ровно один вызов доступного инструмента с указанными аргументами, без текста. "
                                       + json.dumps(intent[1], ensure_ascii=False))
-        calls, seen, sources, evidence = 0, set(), {}, None
+        calls, tool_index, model_step, seen, sources, evidence = 0, 0, 0, set(), {}, None
+
+        def dispatch(name, args, origin):
+            nonlocal tool_index
+            tool_index += 1
+            label = name if isinstance(name, str) and name in SPECS else "unknown"
+            status = "backend_error"
+            try:
+                result = self._tool(name, args)
+                status = result["status"]
+                if (name == "get_order" and status == "order_found" and
+                        re.search(r"\b(?:время|времени)\s+оплат", text, re.I)):
+                    date = result["order"]["paid_at"]
+                    result = {**result, "text": f"{result['text']}\nДата оплаты: {date}. Точное время оплаты неизвестно: в заказе хранится только дата."}
+                return result
+            finally:
+                trace.emit("tool", step=model_step, index=tool_index, name=label, status=status, origin=origin)
 
         def from_source(doc):
             return outcome("answered", f"Из раздела «{doc['title']}»:\n{doc['text']}",
@@ -254,7 +270,7 @@ class Session:
                 return failure
             if name == "unsupported":
                 return outcome("unsupported", "Мы не переносим заказы на других покупателей и не меняем цену оплаченного заказа.")
-            result = self._tool(name, args)
+            result = dispatch(name, args, "recovery")
             if name == "search_docs":
                 docs = result["docs"]
                 if not docs:
@@ -267,6 +283,7 @@ class Session:
             left = end - time.monotonic()
             if left <= 0:
                 return recover(limit)
+            model_step = step
             try:
                 raw = self.client.chat(messages, tools, min(35, left))
             except TimeoutError:
@@ -320,8 +337,7 @@ class Session:
                     result = outcome("invalid_tool", "Этот вызов уже был обработан.")
                 else:
                     seen.add(marker)
-                    result = self._tool(name, args) if isinstance(name, str) else outcome("invalid_tool", "Неизвестный инструмент.")
-                trace.emit("tool", step=step, index=calls, name=name if isinstance(name, str) and name in SPECS else "unknown", status=result["status"])
+                    result = dispatch(name, args, "model")
                 if result["status"] not in {"invalid_tool", "docs_found", "docs_missing"}:
                     return result
                 docs = result.get("docs", [])

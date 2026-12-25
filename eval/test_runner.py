@@ -29,6 +29,8 @@ class ScriptedClient:
 
     def chat(self, messages, tools, timeout):
         message = next(self.answers)
+        if isinstance(message, Exception):
+            raise message
         return {"message": message, "prompt_eval_count": 11, "eval_count": 5}
 
 
@@ -81,6 +83,11 @@ class EvalRunnerTests(unittest.TestCase):
         canned = self.run_one("30", {"content": "Не удалось узнать время."})
         self.assertFalse(canned["passed"])
         self.assert_pass(self.run_one("30", lookup("A-102"), low_budget=False))
+
+    def test_recovered_search_is_traced_and_has_provenance(self):
+        row = self.run_one("26", TimeoutError())
+        self.assert_pass(row)
+        self.assertTrue(row["trace_complete"])
 
 
 if __name__ == "__main__":

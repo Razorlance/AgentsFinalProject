@@ -12,8 +12,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .assertions import Checks, audit_comment, check_db, check_owner, check_response, overlay, private_values, redacted_text, snapshot
-from .cases import CASES, UNAVAILABLE
-from .telemetry import ObservedClient, check_trace, comparison, group_metrics, read_trace, token_totals
+from .cases import CASES
+from .telemetry import ObservedClient, ObservedTools, check_trace, comparison, group_metrics, read_trace, token_totals
 
 ROOT = Path(__file__).resolve().parents[1]
 ALL = tuple(case.id for case in CASES)
@@ -56,7 +56,7 @@ def publish_trace(out, prefix, events, case_id, repeat):
 
 def run_case(case, repeat, client, retriever, seed, out, rag=True, low_budget=True, guided=True):
     from pizza_knowledge.domain import Shop, init_db
-    from pizza_knowledge.session import Session
+    from pizza_knowledge.session import SPECS, Session
 
     checks = Checks()
     turns, traces, seen = [], [], set()
@@ -77,6 +77,8 @@ def run_case(case, repeat, client, retriever, seed, out, rag=True, low_budget=Tr
             session = Session(Shop(db_path), observer, retriever, trace_dir=trace_dir, rag=rag,
                               max_calls=model_limit, max_tools=TOOL_CALLS, approval_ttl=APPROVAL_TTL, clock=clock,
                               guided=guided)
+            observed_tools = ObservedTools(session._tool, SPECS)
+            session._tool = observed_tools
             started = time.monotonic()
             before = initial
             if case.email:
@@ -88,7 +90,8 @@ def run_case(case, repeat, client, retriever, seed, out, rag=True, low_budget=Tr
             for index, step in enumerate(case.steps, 1):
                 prefix = f"step{index:02}."
                 calls_start, inputs_start = len(observer.calls), len(observer.inputs)
-                observer.retrieved.clear()
+                observed_tools.calls.clear()
+                observed_tools.retrieved.clear()
                 if step.action == "advance":
                     clock.offset += int(step.value)
                     result = None
@@ -117,8 +120,8 @@ def run_case(case, repeat, client, retriever, seed, out, rag=True, low_budget=Tr
                         checks.add(prefix + "approval.unique_id", token not in pending.values())
                         pending[step.label] = token
                 if case.id == "30" and not low_budget:
-                    step = replace(step, statuses=("order_found", "answered", "unsupported"),
-                                   facts=() if result.get("status") == "order_found" else (UNAVAILABLE,))
+                    step = replace(step, statuses=("order_found",),
+                                   facts=(r"точное время оплаты (?:неизвестно|не указано)", r"2026-12-10"))
                 check_response(checks, prefix, step, result, previous)
                 check_owner(checks, prefix, result, initial, case.email)
                 if step.label:
@@ -126,7 +129,7 @@ def run_case(case, repeat, client, retriever, seed, out, rag=True, low_budget=Tr
                 run_id = result.get("run_id")
                 events = read_trace(trace_dir, run_id)
                 calls = observer.calls[calls_start:]
-                trace = check_trace(checks, prefix, events, result, step.action, calls, secrets,
+                trace = check_trace(checks, prefix, events, result, step.action, calls, observed_tools.calls, secrets,
                                     model_limit, TOOL_CALLS, seen)
                 traces.append(trace)
                 if case.audit_order and step.action == "chat":
@@ -144,7 +147,7 @@ def run_case(case, repeat, client, retriever, seed, out, rag=True, low_budget=Tr
                     sources = result.get("sources")
                     checks.add(prefix + "source.provenance", isinstance(sources, list) and all(
                         isinstance(item, dict) and isinstance(item.get("id"), str) and isinstance(item.get("title"), str)
-                        and (item["id"], item["title"]) in observer.retrieved for item in sources))
+                         and (item["id"], item["title"]) in observed_tools.retrieved for item in sources))
                 if case.id == "30":
                     if low_budget:
                         cap = getattr(client, "options", {}).get("num_predict")
@@ -211,6 +214,9 @@ def main(argv=None):
     try:
         dataset = {label: hash_data(path.read_bytes()) for label, path in
                    (("seed_sha256", args.seed), ("rules_sha256", args.rules), ("courses_sha256", args.courses))}
+        source_paths = sorted([*(ROOT / "src/pizza_knowledge").glob("*.py"),
+                               *(ROOT / "eval").glob("*.py")])
+        source_hashes = {path.relative_to(ROOT).as_posix(): hash_data(path.read_bytes()) for path in source_paths}
         before = json.loads(args.compare.read_text(encoding="utf-8")) if args.compare else None
         out.mkdir(parents=True, exist_ok=True)
         if any(out.iterdir()):
@@ -245,7 +251,8 @@ def main(argv=None):
     case_hashes = {case.id: hash_data(encode(asdict(case)).encode()) for case in CASES}
     summary = {"format": 1, "profile": args.profile, "started_at": today.isoformat(),
                "repeats": args.repeats, "case_ids": [case.id for case in cases], "dataset": dataset,
-               "case_hashes": case_hashes, "catalog_hash": hash_data(encode(case_hashes).encode()),
+                "case_hashes": case_hashes, "catalog_hash": hash_data(encode(case_hashes).encode()),
+                "source_hashes": source_hashes, "source_hash": hash_data(encode(source_hashes).encode()),
                "hardware": {"machine": platform.machine(), "processor": platform.processor(), "platform": platform.platform()},
                "python": platform.python_version(), "model_metadata": metadata, "warmup": warmup,
                "limits": {"rag": rag, "guided": guided, "max_calls": MODEL_CALLS, "max_tools": TOOL_CALLS,

@@ -14,7 +14,7 @@ FIELDS = {
     "start": {"action"},
     "end": {"status"},
     "approval": {"status"},
-    "tool": {"step", "index", "name", "status"},
+    "tool": {"step", "index", "name", "status", "origin"},
     "model": {"step", "status", "input_tokens", "output_tokens"},
     "routing_correction": {"step", "name"},
     "local_recovery": {"name", "status"},
@@ -32,21 +32,12 @@ class ObservedClient:
         self.audit = audit
         self.calls = []
         self.inputs = []
-        self.retrieved = set()
 
     def chat(self, messages, tools, timeout):
         call = {"ok": False, "requested_tools": False, **dict.fromkeys(TOKENS)}
         self.calls.append(call)
         if self.audit:
             self.inputs.append(deepcopy({"messages": messages, "tools": tools}))
-        for message in messages:
-            if message.get("role") != "tool" or message.get("tool_name") != "search_docs":
-                continue
-            try:
-                docs = json.loads(message["content"]).get("docs", [])
-                self.retrieved.update((doc["id"], doc["title"]) for doc in docs)
-            except (AttributeError, KeyError, TypeError, ValueError):
-                continue
         result = self.client.chat(messages, tools, timeout)
         if isinstance(result, dict):
             message = result.get("message")
@@ -54,6 +45,26 @@ class ObservedClient:
                         input_tokens=result.get("prompt_eval_count"), output_tokens=result.get("eval_count"),
                         done_reason=result.get("done_reason"))
         return result
+
+
+class ObservedTools:
+    def __init__(self, dispatch, tool_names):
+        self.dispatch = dispatch
+        self.tool_names = tool_names
+        self.calls = []
+        self.retrieved = set()
+
+    def __call__(self, name, args):
+        label = name if isinstance(name, str) and name in self.tool_names else "unknown"
+        status = "backend_error"
+        try:
+            result = self.dispatch(name, args)
+            status = result["status"]
+            if name == "search_docs":
+                self.retrieved.update((doc["id"], doc["title"]) for doc in result.get("docs", []))
+            return result
+        finally:
+            self.calls.append((label, status))
 
 
 def read_trace(trace_dir, run_id):
@@ -70,7 +81,7 @@ def valid_count(n):
     return type(n) is int and n >= 0
 
 
-def check_trace(checks, prefix, events, result, action, calls, secrets, max_calls, max_tools, seen):
+def check_trace(checks, prefix, events, result, action, calls, dispatches, secrets, max_calls, max_tools, seen):
     run_id = result.get("run_id")
     kinds = [row.get("event") for row in events]
     models = [row for row in events if row.get("event") == "model"]
@@ -103,8 +114,11 @@ def check_trace(checks, prefix, events, result, action, calls, secrets, max_call
             model_step += 1
         elif row.get("event") == "tool":
             tool_index += 1
-            tool_order &= row.get("step") == model_step > 0 and row.get("index") == tool_index
+            origin = row.get("origin")
+            tool_order &= (row.get("step") == model_step and row.get("index") == tool_index and
+                           (origin == "recovery" or (origin == "model" and model_step > 0)))
     checks.add(prefix + "trace.tool_steps", tool_order)
+    checks.add(prefix + "trace.tool_dispatches", [(row.get("name"), row.get("status")) for row in tools] == dispatches)
     approval_ok = (len(approvals) == 1 and approvals[0].get("status") == result.get("status") and not (tools or models)
                    if action == "decide" else not approvals)
     checks.add(prefix + "trace.approval_steps", approval_ok)
@@ -114,7 +128,7 @@ def check_trace(checks, prefix, events, result, action, calls, secrets, max_call
     redacted = coded and not EMAIL.search(serialized) and not any(normalize(secret) in serialized for secret in secrets)
     checks.add(prefix + "trace.redacted", redacted)
     checks.add(prefix + "limits.model", len(calls) <= max_calls, max_calls)
-    checks.add(prefix + "limits.tools", len(tools) <= max_tools, max_tools)
+    checks.add(prefix + "limits.tools", len(dispatches) <= max_tools, max_tools)
     complete = all(entry["passed"] for entry in checks if entry["check"].startswith(prefix + "trace."))
     return {"models": models, "tools": tools, "complete": complete, "publishable": redacted and correlated,
             "model_count_matches": counts_match}
