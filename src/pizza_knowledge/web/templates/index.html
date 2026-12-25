@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf }}">
+  <title>Пицца знаний · Магазин онлайн-курсов</title>
+  <link rel="stylesheet" href="/static/shop.css">
+  <script src="/static/shop.js" defer></script>
+</head>
+<body>
+  <header class="masthead wrap">
+    <div class="brand"><span class="brand-mark" aria-hidden="true"></span> Pizza знаний</div>
+  </header>
+  <main class="wrap">
+    <section class="intro" aria-labelledby="headline">
+      <div>
+        <p class="eyebrow"><span lang="it">Pizzeria</span> / Магазин онлайн-курсов</p>
+        <h1 id="headline"><span lang="it">Pizza</span> <em>знаний</em></h1>
+        <p>Горячие курсы из печи! Выбирайте в меню или зовите шефа: он поможет с заказом, возвратом и сертификатом.</p>
+      </div>
+      <div class="mascot" aria-hidden="true">
+        <span class="speech" lang="it">Mamma mia!</span>
+        <img class="pizza" src="/static/cashier.svg" width="320" height="225" alt="">
+      </div>
+    </section>
+
+    <div class="shop-grid">
+      <section class="panel menu" aria-labelledby="menu-title">
+        <header class="panel-head">
+          <p class="eyebrow">01 / <span lang="it">Il menu</span></p>
+          <h2 id="menu-title">Меню курсов</h2>
+          <p>Пиццы и составы вымышлены. Курсы, даты и цены настоящие для этого магазина.</p>
+        </header>
+        {% if catalog_unavailable %}
+        <p class="menu-empty" role="status">Не удалось загрузить каталог. Обновите страницу, чтобы повторить попытку.</p>
+        {% elif courses %}
+        {% import 'pizza_menu.html' as menu_art %}
+        <ul class="course-list" aria-label="Пицца-меню курсов" tabindex="0">
+          {% for course in courses %}
+          {% set dish, ingredients, icon = menu_art.pizzas.get(course.title, ('Pizza della Casa', 'Томаты, моцарелла, базилик', 'margherita')) %}
+          <li>
+            <button type="button" class="course" data-course="{{ course.title }}">
+              <svg class="course-icon" viewBox="0 0 24 24" width="36" height="36" aria-hidden="true"><use href="/static/menu-icons.svg#{{ icon }}"/></svg>
+              <span class="course-copy">
+                <strong class="dish-name" lang="it">{{ dish }}</strong>
+                <span class="course-name">{{ course.title }}</span>
+                <small>Старт: <time datetime="{{ course.start_date }}">{{ course.start_date | course_date }}</time></small>
+                <small>Состав: {{ ingredients }}</small>
+              </span>
+              <span class="price">{{ course.price | price }} ₽</span>
+              <span class="course-arrow" aria-hidden="true">↗</span>
+            </button>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="menu-empty">Каталог пока пуст.</p>
+        {% endif %}
+      </section>
+
+      <section class="panel counter" aria-labelledby="counter-title">
+        <header class="panel-head">
+          <p class="eyebrow">02 / <span lang="it">Alla cassa</span></p>
+          <h2 id="counter-title">Кассир</h2>
+          <p>Шеф Джино у кассы: спросите про заказ, рецепт или что-нибудь совсем другое.</p>
+        </header>
+        <div class="identity">
+          <form id="identity-form">
+            <label for="email">Email покупателя</label>
+            <div class="form-row">
+              <input id="email" type="email" autocomplete="email" placeholder="name@example.com" maxlength="254" required>
+              <button class="button button-outline" type="submit">Указать</button>
+            </div>
+          </form>
+          <div class="identity-foot">
+            <p>Для вопросов по заказам. Это не вход в аккаунт.</p>
+            <button type="button" class="text-button" id="reset">Сменить покупателя</button>
+          </div>
+        </div>
+        <div class="transcript" id="transcript" role="log" aria-label="История диалога" tabindex="0">
+          <div class="message"><span class="message-by">Шеф Джино</span><p><strong class="cashier-phrase" lang="it">Ciaooo! Mamma mia!</strong> Я Джино! Тесто опять жмёт все кнопки! А вы спрашивайте: про курсы, соус к пицце или хоть про Луну.</p></div>
+        </div>
+        <div id="receipt" class="receipt" hidden></div>
+        <p id="notice" class="notice" role="status" aria-live="polite" hidden></p>
+        <form id="chat-form" class="composer">
+          <label for="message">Сообщение</label>
+          <div class="form-row">
+            <textarea id="message" rows="2" maxlength="2000" placeholder="Например: какой соус посоветуешь для пиццы?" required></textarea>
+            <button class="button button-primary" type="submit">Отправить <span aria-hidden="true">↑</span></button>
+          </div>
+        </form>
+        <noscript><p class="notice">Для работы чата включите JavaScript.</p></noscript>
+      </section>
+    </div>
+  </main>
+  <footer class="footer wrap">
+    <span>Пицца знаний · Учебный магазин</span>
+    <nav aria-label="Справка"><a href="/sources/rules.md">Правила магазина</a><a href="/sources/courses.md">О курсах</a></nav>
+  </footer>
+</body>
+</html>

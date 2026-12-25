@@ -1,0 +1,1 @@
+"""Local course shop support."""

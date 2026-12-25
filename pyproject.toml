@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pizza-knowledge"
+version = "0.1.0"
+description = "Local support agent for the course shop"
+requires-python = ">=3.12"
+dependencies = ["fastapi==0.128.0", "jinja2==3.1.6", "uvicorn==0.40.0"]
+
+[project.optional-dependencies]
+test = ["pytest==9.0.2", "httpx==0.28.1"]
+
+[project.scripts]
+pizza-knowledge = "pizza_knowledge.__main__:main"
+
+[tool.setuptools]
+package-dir = {pizza_knowledge = "src/pizza_knowledge", eval = "eval"}
+packages = ["pizza_knowledge", "pizza_knowledge.web", "eval"]
+
+[tool.setuptools.package-data]
+"pizza_knowledge.web" = ["templates/*", "static/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "eval"]

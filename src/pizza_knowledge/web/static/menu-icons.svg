@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges">
+  <defs>
+    <path id="crust" fill="#241433" d="M7 2h10v2h3v3h2v10h-2v3h-3v2H7v-2H4v-3H2V7h2V4h3z"/>
+    <path id="dough" fill="#bd6838" d="M7 4h10v2h3v11h-2v3H7v-2H4V7h3z"/>
+    <path id="cheese" fill="#ffcd40" d="M8 6h8v2h2v8h-2v2H8v-2H6V8h2z"/>
+    <g id="base"><use href="#crust"/><use href="#dough"/><use href="#cheese"/></g>
+  </defs>
+  <symbol id="margherita" viewBox="0 0 24 24"><use href="#base"/><path fill="#c83240" d="M8 8h4v3H8zm5 5h4v3h-4z"/><path fill="#26794d" d="M14 7h3v4h-3zm-5 6h3v4H9z"/></symbol>
+  <symbol id="pepperoni" viewBox="0 0 24 24"><use href="#base"/><path fill="#bd253b" d="M8 7h4v4H8zm6 3h4v4h-4zm-5 4h4v4H9z"/><path fill="#ff9b72" d="M9 8h1v1H9zm6 3h1v1h-1zm-5 4h1v1h-1z"/></symbol>
+  <symbol id="formaggi" viewBox="0 0 24 24"><use href="#base"/><path fill="#fff0b3" d="M7 8h5v3H7zm7 3h4v4h-4zm-5 4h4v3H9z"/><path fill="#809a89" d="M12 7h3v3h-3zm-5 5h3v3H7z"/><path fill="#e88035" d="M14 16h2v2h-2z"/></symbol>
+  <symbol id="diavola" viewBox="0 0 24 24"><use href="#base"/><path fill="#b7213b" d="M6 10h4v2h4V9h2v5h-2v3H9v-2H7v-2H6z"/><path fill="#26794d" d="M15 7h3v3h-3z"/><path fill="#ffecb7" d="M10 13h4v1h-4z"/></symbol>
+  <symbol id="funghi" viewBox="0 0 24 24"><use href="#base"/><path fill="#936052" d="M8 7h4v2h1v2H7V9h1zm6 6h3v2h1v2h-5v-2h1z"/><path fill="#fff0b3" d="M9 11h2v3H9zm6 6h1v2h-1z"/></symbol>
+  <symbol id="capricciosa" viewBox="0 0 24 24"><use href="#base"/><path fill="#e67179" d="M7 8h5v3H7z"/><path fill="#26794d" d="M13 7h3v2h2v2h-5z"/><path fill="#57364d" d="M8 13h3v3H8z"/><path fill="#936052" d="M13 13h4v3h-4z"/><path fill="#fff0b3" d="M14 16h2v2h-2z"/></symbol>
+  <symbol id="calzone" viewBox="0 0 24 24"><path fill="#241433" d="M8 5h8v2h3v3h2v7h-2v2H5v-2H3v-7h2V7h3z"/><path fill="#e9913a" d="M8 7h8v2h3v8H5v-7h3z"/><path fill="#ffcd40" d="M8 9h8v2h2v4H6v-3h2z"/><path fill="#bd6838" d="M9 11h2v2H9zm4 1h2v2h-2z"/></symbol>
+  <symbol id="marinara" viewBox="0 0 24 24"><use href="#crust"/><use href="#dough"/><path fill="#c83240" d="M8 6h8v2h2v8h-2v2H8v-2H6V8h2z"/><path fill="#fff0b3" d="M8 8h3v3H8zm5 4h2v4h-2z"/><path fill="#26794d" d="M14 8h3v2h-3zm-6 5h2v3H8z"/></symbol>
+  <symbol id="bufalina" viewBox="0 0 24 24"><use href="#base"/><path fill="#fff0b3" d="M7 8h5v4H7zm7 4h4v5h-4z"/><path fill="#bd253b" d="M14 7h3v3h-3zm-5 7h3v3H9z"/><path fill="#26794d" d="M12 10h2v3h-2z"/></symbol>
+  <symbol id="stagioni" viewBox="0 0 24 24"><use href="#base"/><path fill="#bd6838" d="M11 7h2v11h-2zM7 11h11v2H7z"/><path fill="#26794d" d="M8 8h2v2H8z"/><path fill="#936052" d="M14 8h3v2h-3z"/><path fill="#e67179" d="M8 14h2v3H8z"/><path fill="#57364d" d="M14 14h3v3h-3z"/></symbol>
+</svg>
